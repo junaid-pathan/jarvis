@@ -8,11 +8,11 @@ class Service(threading.Thread):
     def __init__(self, cfg, on_nudge, on_error=print):
         super().__init__(daemon=True)
         self.cfg, self.on_nudge, self.on_error = cfg, on_nudge, on_error
-        self._stop = threading.Event()
+        self._halt = threading.Event()
         self.last_poll = 0
 
     def stop(self):
-        self._stop.set()
+        self._halt.set()
 
     def poll(self, con):
         def notify(title, msg):
@@ -23,7 +23,7 @@ class Service(threading.Thread):
 
     def run(self):
         con = db.connect()  # sqlite connection must live in this thread
-        while not self._stop.is_set():
+        while not self._halt.is_set():
             now = time.time()
             if now - self.last_poll > self.cfg["poll_minutes"] * 60:
                 try:
@@ -36,4 +36,4 @@ class Service(threading.Thread):
                 self.on_nudge("Jarvis", t["title"])
                 if t["nudges"] >= 2:
                     ntfy.push(self.cfg, "Still pending", t["title"], priority=4)
-            self._stop.wait(30)
+            self._halt.wait(30)

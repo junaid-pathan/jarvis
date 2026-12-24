@@ -11,10 +11,10 @@ class Voice(threading.Thread):
     def __init__(self, cfg, on_wake, on_text):
         super().__init__(daemon=True)
         self.cfg, self.on_wake, self.on_text = cfg, on_wake, on_text
-        self._stop = threading.Event()
+        self._halt = threading.Event()
 
     def stop(self):
-        self._stop.set()
+        self._halt.set()
 
     def _record(self, max_s=8, silence_s=1.2, thresh=500):
         frames, quiet = [], 0
@@ -34,9 +34,9 @@ class Voice(threading.Thread):
         openwakeword.utils.download_models(["hey_jarvis"])
         ww = Model(wakeword_models=["hey_jarvis"])
         stt = WhisperModel(self.cfg["whisper_model"], device="cpu", compute_type="int8")
-        while not self._stop.is_set():
+        while not self._halt.is_set():
             with sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=CHUNK) as s:
-                while not self._stop.is_set():
+                while not self._halt.is_set():
                     data, _ = s.read(CHUNK)
                     scores = ww.predict(data.flatten())
                     if max(scores.values()) > 0.6:
