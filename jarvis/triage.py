@@ -6,20 +6,36 @@ PRIORITY_WORDS = ("interview", "offer", "deadline", "due", "urgent", "action req
 ACADEMIC_HINTS = ("prof", "professor", "advisor", "dean", "registrar", "ta ")
 
 
+CAMPUS_DOMAINS = ("umass.edu", "instructure.com", "campuswiremail.com", "piazza.com", "gradescope.com")
+CAREER_DOMAINS = ("joinhandshake.com", "linkedin.com", "greenhouse.io", "lever.co", "workday.com")
+
+
 def email_priority(cfg, msg):
-    """Return base priority, or None to ignore."""
+    """Return base priority, or None to ignore. Mail needs a real signal to become a task."""
     addr, name, subj = msg["addr"], msg["name"].lower(), msg["subject"].lower()
     if any(x in addr for x in cfg["ignore_senders"]):
         return None
-    p = 50
-    if addr in [s.lower() for s in cfg["priority_senders"]]:
+    domain = addr.split("@")[-1]
+    vip = addr in [s.lower() for s in cfg["priority_senders"]]
+    campus = domain.endswith(CAMPUS_DOMAINS)
+    career = domain.endswith(CAREER_DOMAINS)
+    academic = any(h in name for h in ACADEMIC_HINTS)
+    words = any(w in subj for w in PRIORITY_WORDS)
+    if not (vip or campus or career or academic or words):
+        return None  # marketing / noise
+    p = 40
+    if vip:
         p += 30
-    if addr.endswith("umass.edu") and not addr.startswith(("noreply", "no-reply")):
+    if campus:
         p += 10
-    if any(h in name for h in ACADEMIC_HINTS):
+    if career:
+        p += 5
+    if academic:
         p += 15
-    if any(w in subj for w in PRIORITY_WORDS):
+    if words:
         p += 20
+    if domain == "umass.edu" and not addr.startswith(("noreply", "no-reply")):
+        p += 10  # a real person at UMass
     return min(p, 95)
 
 

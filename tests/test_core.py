@@ -57,3 +57,13 @@ def test_intents():
 
 def test_nudges_escalate():
     assert nudger.interval_minutes({"nudges": 0}) > nudger.interval_minutes({"nudges": 5})
+
+
+def test_marketing_has_no_signal():
+    m = {"id": "3", "name": "CVS", "addr": "extracare@mystore.cvs.com", "subject": "$4 off", "snippet": ""}
+    assert triage.email_priority(DEFAULTS, m) is None
+
+
+def test_campus_mail_becomes_task():
+    m = {"id": "4", "name": "Campuswire", "addr": "team@campuswiremail.com", "subject": "Final Exam grades are out", "snippet": ""}
+    assert triage.email_priority(DEFAULTS, m) is not None
