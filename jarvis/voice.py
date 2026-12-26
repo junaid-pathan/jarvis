@@ -106,4 +106,7 @@ class Voice(threading.Thread):
             audio = self._record(stt)
             text = self._transcribe(stt, audio)
             if text:
-                self.on_text(text)
+                try:
+                    self.on_text(text)
+                except Exception as e:  # one bad command must not kill the listener
+                    self.on_error(f"Command failed: {e}")
