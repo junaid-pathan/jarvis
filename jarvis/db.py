@@ -39,6 +39,7 @@ def add_task(con, title, source="manual", ref=None, due=None, priority=50):
         con.commit()
         return cur.lastrowid
     except sqlite3.IntegrityError:
+        con.rollback()  # a failed insert leaves a write transaction open; release the lock
         return None
 
 

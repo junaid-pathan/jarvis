@@ -72,3 +72,10 @@ def test_campus_mail_becomes_task():
 def test_remind_variants():
     for phrase in ("remind me to email my advisor", "remind me about the lab report", "Remind me, call the bank"):
         assert intent.parse(DEFAULTS, phrase)["action"] == "add_task"
+
+
+def test_duplicate_insert_releases_lock():
+    con = mem()
+    db.add_task(con, "a", "email", "1")
+    db.add_task(con, "a", "email", "1")
+    assert not con.in_transaction
