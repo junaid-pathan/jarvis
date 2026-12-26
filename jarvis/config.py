@@ -7,6 +7,7 @@ DATA.mkdir(exist_ok=True)
 CONFIG_FILE = DATA / "config.json"
 
 DEFAULTS = {
+    "name": "",
     "wake_word": "jarvis",
     "ntfy_topic": "",
     "ntfy_server": "https://ntfy.sh",
