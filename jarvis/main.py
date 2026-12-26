@@ -29,7 +29,8 @@ def main():
     popup.command.connect(lambda t: threading.Thread(target=handle, args=(t,), daemon=True).start())
 
     voice = Voice(cfg, on_wake=popup.wake.emit, on_text=handle,
-                  on_error=lambda m: popup.toast.emit('Jarvis', m))
+                  on_error=lambda m: popup.toast.emit('Jarvis', m),
+                  on_partial=popup.partial.emit)
     voice.start()
     popup.show()
     code = app.exec()
