@@ -63,6 +63,7 @@ class Popup(QWidget):
         self.list = QVBoxLayout()
         self.lay.addLayout(self.list)
         self._drag = None
+        self._moved = False
         self.toast.connect(self.show_toast)
         self.wake.connect(lambda: self.say("Listening…", show=True))
         t = QTimer(self)
@@ -73,12 +74,14 @@ class Popup(QWidget):
 
     def place(self):
         r = QGuiApplication.primaryScreen().availableGeometry()
-        self.move(r.right() - self.width() - 16, r.bottom() - self.sizeHint().height() - 16)
+        if self._drag is None and not self._moved:
+            self.move(r.right() - self.width() - 16, r.bottom() - self.height() - 16)
 
     def refresh(self):
         while self.list.count():
             w = self.list.takeAt(0).widget()
             if w:
+                w.setParent(None)  # leave the layout now, not on the next event loop pass
                 w.deleteLater()
         tasks = priority.ranked(db.open_tasks(self.con))
         self.sub.setText(f"{len(tasks)} open")
@@ -112,6 +115,7 @@ class Popup(QWidget):
 
     def mouseMoveEvent(self, e):
         if self._drag is not None:
+            self._moved = True
             self.move(e.globalPosition().toPoint() - self._drag)
 
     def mouseReleaseEvent(self, e):
