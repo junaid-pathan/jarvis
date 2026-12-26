@@ -15,7 +15,7 @@ def parse(cfg, text, now=None):
     t = text.lower().strip()
     if re.search(r"(my )?tasks? (for )?today|what.*(to do|tasks)|todo list", t):
         return {"action": "list_tasks"}
-    m = re.match(r"(?:remind me to|add task|add a task to)\s+(.+)", t)
+    m = re.match(r"(?:remind me (?:to|about|that)|remind me|add task|add a task to|add a task)[\s,:]+(.+)", t)
     if m:
         return {"action": "add_task", "title": m.group(1)}
     if re.match(r"(?:add|put|schedule)\b.*\b(calendar|event|meeting)", t) or t.startswith("schedule"):

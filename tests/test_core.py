@@ -67,3 +67,8 @@ def test_marketing_has_no_signal():
 def test_campus_mail_becomes_task():
     m = {"id": "4", "name": "Campuswire", "addr": "team@campuswiremail.com", "subject": "Final Exam grades are out", "snippet": ""}
     assert triage.email_priority(DEFAULTS, m) is not None
+
+
+def test_remind_variants():
+    for phrase in ("remind me to email my advisor", "remind me about the lab report", "Remind me, call the bank"):
+        assert intent.parse(DEFAULTS, phrase)["action"] == "add_task"
