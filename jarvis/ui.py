@@ -181,6 +181,7 @@ class Popup(QWidget):
     toast = Signal(str, str)
     wake = Signal()
     command = Signal(str)
+    partial = Signal(str)
 
     def __init__(self, con_factory, name=""):
         super().__init__()
@@ -258,6 +259,7 @@ class Popup(QWidget):
         self.anchor = QPoint(screen.right() - 14, screen.bottom() - 14)
         self.toast.connect(self.on_toast)
         self.wake.connect(self.on_wake)
+        self.partial.connect(lambda t: self.say("🎙  " + t + " ..."))
 
         self.refresh_timer = QTimer(self)
         self.refresh_timer.timeout.connect(self.refresh)
