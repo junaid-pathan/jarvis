@@ -24,7 +24,8 @@ def main():
         reply = actions.run(con, intent.parse(cfg, text))
         popup.toast.emit("You said: " + text, reply)
 
-    voice = Voice(cfg, on_wake=popup.wake.emit, on_text=handle)
+    voice = Voice(cfg, on_wake=popup.wake.emit, on_text=handle,
+                  on_error=lambda m: popup.toast.emit('Jarvis', m))
     voice.start()
     popup.show()
     code = app.exec()
