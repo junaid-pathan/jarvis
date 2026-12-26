@@ -53,18 +53,28 @@ class Voice(threading.Thread):
             if text and not done.is_set():
                 self.on_partial(text)
 
-    def _record(self, stt, max_s=8, silence_s=1.2, thresh=500):
-        frames, quiet = [], 0
+    def _record(self, stt, max_s=12, silence_s=1.5, start_wait_s=4.0):
+        """Record one command. Silence only counts once you've started talking."""
+        frames, quiet, spoke, floor = [], 0, False, None
         done = threading.Event()
         if self.on_partial:
             threading.Thread(target=self._partials, args=(stt, frames, done), daemon=True).start()
+        per_s = RATE / CHUNK
         try:
             with sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=CHUNK) as s:
-                for _ in range(int(max_s * RATE / CHUNK)):
+                for i in range(int(max_s * per_s)):
                     data, _ = s.read(CHUNK)
                     frames.append(data.copy())
-                    quiet = quiet + 1 if np.abs(data).mean() < thresh else 0
-                    if quiet * CHUNK / RATE > silence_s and len(frames) > 8:
+                    level = float(np.abs(data).mean())
+                    floor = level if floor is None else min(floor * 1.02, level) if level < floor else floor * 1.002
+                    thresh = max(150.0, floor * 3.0)  # adapts to the room's background noise
+                    if level > thresh:
+                        spoke, quiet = True, 0
+                    else:
+                        quiet += 1
+                    if spoke and quiet / per_s > silence_s:
+                        break
+                    if not spoke and i / per_s > start_wait_s:
                         break
         finally:
             done.set()
