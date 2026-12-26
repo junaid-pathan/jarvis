@@ -22,8 +22,10 @@ CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
 
 
 def connect():
-    con = sqlite3.connect(DATA / "jarvis.db")
+    con = sqlite3.connect(DATA / "jarvis.db", timeout=30)
     con.row_factory = sqlite3.Row
+    con.execute("PRAGMA journal_mode=WAL")  # readers don't block the writer across threads
+    con.execute("PRAGMA busy_timeout=30000")
     con.executescript(SCHEMA)
     return con
 
