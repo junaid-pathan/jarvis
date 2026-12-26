@@ -25,23 +25,49 @@ def ensure_models():
 
 
 class Voice(threading.Thread):
-    def __init__(self, cfg, on_wake, on_text, on_error=print):
+    def __init__(self, cfg, on_wake, on_text, on_error=print, on_partial=None):
         super().__init__(daemon=True)
         self.cfg, self.on_wake, self.on_text, self.on_error = cfg, on_wake, on_text, on_error
+        self.on_partial = on_partial
         self._halt = threading.Event()
+        self._stt_lock = threading.Lock()  # one transcription at a time on the shared model
 
     def stop(self):
         self._halt.set()
 
-    def _record(self, max_s=8, silence_s=1.2, thresh=500):
+    def _transcribe(self, stt, audio):
+        with self._stt_lock:
+            segs, _ = stt.transcribe(audio, language="en", beam_size=1)
+            return " ".join(x.text for x in segs).strip()
+
+    def _partials(self, stt, frames, done):
+        """Re-transcribe what's been said so far, about once a second, so the UI can show it live."""
+        last_n = 0
+        while not done.wait(0.8):
+            n = len(frames)
+            if n < 8 or n == last_n:
+                continue
+            last_n = n
+            audio = np.concatenate(frames[:n]).flatten().astype(np.float32) / 32768.0
+            text = self._transcribe(stt, audio)
+            if text and not done.is_set():
+                self.on_partial(text)
+
+    def _record(self, stt, max_s=8, silence_s=1.2, thresh=500):
         frames, quiet = [], 0
-        with sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=CHUNK) as s:
-            for _ in range(int(max_s * RATE / CHUNK)):
-                data, _ = s.read(CHUNK)
-                frames.append(data.copy())
-                quiet = quiet + 1 if np.abs(data).mean() < thresh else 0
-                if quiet * CHUNK / RATE > silence_s and len(frames) > 8:
-                    break
+        done = threading.Event()
+        if self.on_partial:
+            threading.Thread(target=self._partials, args=(stt, frames, done), daemon=True).start()
+        try:
+            with sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=CHUNK) as s:
+                for _ in range(int(max_s * RATE / CHUNK)):
+                    data, _ = s.read(CHUNK)
+                    frames.append(data.copy())
+                    quiet = quiet + 1 if np.abs(data).mean() < thresh else 0
+                    if quiet * CHUNK / RATE > silence_s and len(frames) > 8:
+                        break
+        finally:
+            done.set()
         return np.concatenate(frames).flatten().astype(np.float32) / 32768.0
 
     def run(self):
@@ -67,8 +93,7 @@ class Voice(threading.Thread):
                     return
             ww.reset()
             self.on_wake()
-            audio = self._record()
-            segs, _ = stt.transcribe(audio, language="en", beam_size=1)
-            text = " ".join(x.text for x in segs).strip()
+            audio = self._record(stt)
+            text = self._transcribe(stt, audio)
             if text:
                 self.on_text(text)
